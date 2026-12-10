@@ -1,0 +1,16 @@
+import { FileBlob, SpreadsheetFile } from '@oai/artifact-tool';
+const path = 'E:/smart-routine/outputs/teacher-import-template/teacher-import-kurigramgc-ready.xlsx';
+const wb = await SpreadsheetFile.importXlsx(await FileBlob.load(path));
+const sheet = wb.worksheets.getItem('Teachers');
+const values = sheet.getRange('A1:N32').values;
+const expected = ['name','designation','department','code','batch','pds','phone','district','joiningDate','postingInfo','employmentStatus','imageUrl','birthDate','prlDate'];
+if (JSON.stringify(values[0]) !== JSON.stringify(expected)) throw new Error('Saved header row differs from the supplied template.');
+if (values.length !== 32) throw new Error(`Expected 32 used rows, found ${values.length}.`);
+const data = values.slice(1);
+const invalid = data.filter(row => !row[0] || !row[1] || !row[2]);
+if (data.length !== 31 || invalid.length) throw new Error(`Record check failed: ${data.length} records, ${invalid.length} incomplete.`);
+const invalidStatuses = data.filter(row => row[10] !== 'active');
+if (invalidStatuses.length) throw new Error(`Expected active status for every teacher, found ${invalidStatuses.length} blank or invalid statuses.`);
+const errors = await wb.inspect({kind:'match',searchTerm:'#REF!|#DIV/0!|#VALUE!|#NAME\\?|#N/A|#NUM!|#NULL!',options:{useRegex:true,maxResults:50},summary:'saved workbook error scan'});
+console.log(`VERIFIED sheet=${sheet.name} rows=${data.length} headers=${values[0].length} incomplete=${invalid.length}`);
+console.log(errors.ndjson);
